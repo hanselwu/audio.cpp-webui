@@ -1123,16 +1123,19 @@ def on_builtin_voice_change(name):
 
 # --- config-driven advanced-parameter controls (TTS tab) -------------------
 def params_for(model_id):
-    """Advanced-parameter specs for a model, looked up by its catalog family."""
+    """Advanced-parameter specs for a model, looked up by its catalog family.
+    Specs with an optional 'models' list only apply to those catalog model IDs."""
     entry = catalog_by_id(model_id) if model_id else None
     if not entry:
         return []
     specs = MODEL_PARAMS.get(entry.get("family", ""), [])
-    return specs if isinstance(specs, list) else []
+    if not isinstance(specs, list):
+        return []
+    return [p for p in specs if not p.get("models") or model_id in p["models"]]
 
 
 def _make_param_component(p):
-    """Build one Gradio control from a spec (type: slider|number|bool|text|choice).
+    """Build one Gradio control from a spec (type: slider|number|bool|text|choice|multichoice).
 
     interactive=True is forced: inside @gr.render a control that is only wired to
     its own .change handler is otherwise inferred as output-only (read-only)."""
@@ -1147,8 +1150,15 @@ def _make_param_component(p):
                           placeholder=p.get("placeholder", ""),
                           lines=int(p.get("lines", 1)), interactive=True)
     if t == "choice":
-        return gr.Dropdown(label=label, info=info, choices=p.get("choices", []),
+        choices = [tuple(c) if isinstance(c, list) else c for c in p.get("choices", [])]
+        return gr.Dropdown(label=label, info=info, choices=choices,
                            value=p.get("default"), interactive=True)
+    if t == "multichoice":
+        choices = [tuple(c) if isinstance(c, list) else c for c in p.get("choices", [])]
+        default = p.get("default")
+        val = default if isinstance(default, list) else ([] if not default else [default])
+        return gr.Dropdown(label=label, info=info, choices=choices,
+                           value=val, multiselect=True, interactive=True)
     if t == "slider":
         return gr.Slider(label=label, info=info,
                          minimum=p.get("minimum", 0), maximum=p.get("maximum", 1),
@@ -1618,12 +1628,21 @@ def download_status_tick(model_id):
 # --- task handlers ---------------------------------------------------------
 # Task handlers return (output, message): the reminder/status message is shown
 # inline under the output widget instead of as a Gradio popup card.
-def _merged_options(prof, adv_values, adv_options):
-    """请求 options 合并：family 默认值 -> 生成控件（仅用户改过的项）-> JSON 兜底框。"""
+def _merged_options(prof, adv_values, adv_options, model_id=None):
+    """请求 options 合并：family 默认值 -> 必填控件默认值(always_send) -> 生成控件（用户改过的项）-> JSON 兜底框。"""
     options = dict(prof.get("default_options", {}))
+    if model_id:
+        for p in params_for(model_id):
+            if p.get("always_send") and p.get("default") not in (None, "", []):
+                options[p["name"]] = p["default"]
     if isinstance(adv_values, dict):
-        options.update({k: v for k, v in adv_values.items()
-                        if v is not None and v != ""})
+        for k, v in adv_values.items():
+            if isinstance(v, list):
+                joined = ", ".join(str(x).strip() for x in v if str(x).strip())
+                if joined:
+                    options[k] = joined
+            elif v is not None and v != "":
+                options[k] = v
     options.update(_parse_adv_options(adv_options))
     return options
 
@@ -1682,7 +1701,7 @@ def do_tts(model, text, language, uploaded_voice, builtin_voice,
 
         # Model-specific knobs travel in a nested "options" object; the server merges
         # every key into the request options and each model reads what it understands.
-        options = _merged_options(prof, adv_values, adv_options)
+        options = _merged_options(prof, adv_values, adv_options, model_id=model)
 
         voice_path = None
         if uploaded_voice:                      # gradio gives an absolute temp path
@@ -1957,7 +1976,7 @@ def do_music_gen(model, text, lyrics, source_audio, duration, seed,
         ensure_model_loaded(model, GEN_TASKS)
         entry = catalog_by_id(model)
         prof = profile_for(entry) if entry else DEFAULT_PROFILE
-        options = _merged_options(prof, adv_values, adv_options)
+        options = _merged_options(prof, adv_values, adv_options, model_id=model)
 
         seed, seed_note = _resolve_seed(seed)
         req = {"text": text, "seed": seed}
@@ -2071,7 +2090,7 @@ def do_vc(model, source_audio, target_upload, builtin_voice, seed,
         ensure_model_loaded(model, VC_TASKS)
         entry = catalog_by_id(model)
         prof = profile_for(entry) if entry else DEFAULT_PROFILE
-        options = _merged_options(prof, adv_values, adv_options)
+        options = _merged_options(prof, adv_values, adv_options, model_id=model)
 
         source_audio = _ensure_wav(source_audio)
         # 同一 seed 用于所有分段，保证各段结果一致可复现。
@@ -2290,7 +2309,7 @@ def do_vdes(model, text, instruct, seed, max_tokens, adv_values, adv_options):
         ensure_model_loaded(model, VDES_TASKS)
         entry = catalog_by_id(model)
         prof = profile_for(entry) if entry else DEFAULT_PROFILE
-        options = _merged_options(prof, adv_values, adv_options)
+        options = _merged_options(prof, adv_values, adv_options, model_id=model)
 
         seed, seed_note = _resolve_seed(seed)
         payload = {"model": model, "input": text, "instructions": instruct,

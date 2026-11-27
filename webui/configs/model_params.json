@@ -7,8 +7,18 @@
     {"name": "top_p", "type": "slider", "label": "top_p", "default": 1.0, "minimum": 0.0, "maximum": 1.0, "step": 0.01},
     {"name": "repetition_penalty", "type": "slider", "label": "repetition_penalty", "default": 1.05, "minimum": 1.0, "maximum": 2.0, "step": 0.01},
     {"name": "do_sample", "type": "bool", "label": "do_sample", "default": true},
-    {"name": "instruct", "type": "text", "label": "instruct（仅 VoiceDesign/CustomVoice）", "default": "", "placeholder": "风格/音色指令，Base 版忽略"},
-    {"name": "speaker", "type": "text", "label": "speaker（仅 CustomVoice）", "default": "", "placeholder": "内置音色名，其它版忽略"}
+    {"name": "instruct", "type": "text", "label": "instruct（风格/语气指令）", "default": "", "placeholder": "如：以稳重的语气朗读", "models": ["qwen3-tts-1.7b-custom", "qwen3-tts-1.7b-vdesign"]},
+    {"name": "speaker", "type": "choice", "label": "speaker（内置音色，必选）", "default": "Vivian", "always_send": true, "models": ["qwen3-tts-1.7b-custom"], "choices": [
+      ["Vivian（明亮年轻女声·中）", "Vivian"],
+      ["Serena（温暖柔和女声·中）", "Serena"],
+      ["Uncle_Fu（低沉稳重男声·中）", "Uncle_Fu"],
+      ["Dylan（北京话男声·中）", "Dylan"],
+      ["Eric（四川话男声·中）", "Eric"],
+      ["Ryan（活力男声·英）", "Ryan"],
+      ["Aiden（阳光美式男声·英）", "Aiden"],
+      ["Ono_Anna（日语女声）", "Ono_Anna"],
+      ["Sohee（韩语女声）", "Sohee"]
+    ], "info": "CustomVoice 内置 9 种音色，默认 Vivian"}
   ],
 
   "vibevoice": [
@@ -47,7 +57,14 @@
     {"name": "num_inference_steps", "type": "number", "label": "num_inference_steps", "default": 32, "minimum": 1, "step": 1, "precision": 0, "info": "flow-matching 步数"},
     {"name": "guidance_scale", "type": "slider", "label": "guidance_scale", "default": 2.0, "minimum": 0.0, "maximum": 5.0, "step": 0.1},
     {"name": "speed", "type": "slider", "label": "speed", "default": 1.0, "minimum": 0.5, "maximum": 2.0, "step": 0.05},
-    {"name": "instruct", "type": "text", "label": "instruct（仅限固定标签，逗号分隔）", "default": "", "placeholder": "如：男, 中年, 低音调（留空用参考音色）", "info": "性别(男/女)、年龄(儿童/少年/青年/中年/老年)、音调(极低/低/中/高/极高音调)、耳语、方言(四川话/东北话等)"}
+    {"name": "instruct", "type": "multichoice", "label": "instruct（风格/音色标签，可多选）", "default": [], "choices": [
+      "男", "女",
+      "儿童", "少年", "青年", "中年", "老年",
+      "极低音调", "低音调", "中音调", "高音调", "极高音调",
+      "耳语",
+      "四川话", "东北话", "河南话", "陕西话", "贵州话", "云南话", "桂林话", "济南话", "石家庄话", "甘肃话", "宁夏话", "青岛话",
+      "american accent", "british accent", "australian accent", "chinese accent", "canadian accent", "indian accent", "korean accent", "portuguese accent", "russian accent", "japanese accent"
+    ], "info": "同类别（性别/年龄/音调/方言）只能选 1 项；上传参考音色做克隆时建议留空"}
   ],
 
   "pocket_tts": [
