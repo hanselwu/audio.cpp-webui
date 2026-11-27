@@ -2909,7 +2909,11 @@ if __name__ == "__main__":
     share = os.environ.get("AUDIOCPP_SHARE", "").strip().lower() in ("1", "true", "yes")
     server_name = os.environ.get("AUDIOCPP_HOST", "0.0.0.0" if share else "127.0.0.1")
     server_port = int(os.environ.get("AUDIOCPP_PORT", "7860"))
+    allowed_paths = list(dict.fromkeys([
+        OUTPUT_DIR, os.path.realpath(OUTPUT_DIR),
+        VOICE_DIR, os.path.realpath(VOICE_DIR),
+    ]))
     # Gradio 6 moved css/theme from the Blocks constructor to launch().
     demo.launch(server_name=server_name, server_port=server_port,
                 inbrowser=open_browser and not share, share=share,
-                css=CUSTOM_CSS)
+                allowed_paths=allowed_paths, css=CUSTOM_CSS)
