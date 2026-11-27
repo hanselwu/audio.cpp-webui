@@ -17,11 +17,15 @@ Env overrides:
     AUDIOCPP_BACKEND=gpu|cpu     which bin dir to launch the server from
                                  (default: auto — gpu when an NVIDIA driver and the
                                  gpu server build are both present, else cpu)
+    AUDIOCPP_SERVER_EXE=...      explicit path to audiocpp_server binary
     AUDIOCPP_THREADS=N           ggml compute threads (default 1; cpu backend
                                  defaults to all cores minus one)
     AUDIOCPP_SERVER=http://...   talk to an already-running server instead of managing one
     AUDIOCPP_LOAD_TIMEOUT=300    seconds to wait for a model to finish loading
     AUDIOCPP_NO_BROWSER=1        don't open a browser tab
+    AUDIOCPP_SHARE=1             create a public Gradio share link (e.g. on Colab)
+    AUDIOCPP_HOST=127.0.0.1      Gradio bind host (defaults to 0.0.0.0 when share=1)
+    AUDIOCPP_PORT=7860           Gradio bind port
 """
 import atexit
 import base64
@@ -184,6 +188,9 @@ def _find_bundle_root():
 
 BUNDLE_ROOT = _find_bundle_root()
 
+_SERVER_BIN = "audiocpp_server.exe" if os.name == "nt" else "audiocpp_server"
+
+
 def _detect_backend():
     """Which bundle build (gpu/ or cpu/) to launch. AUDIOCPP_BACKEND=gpu|cuda|cpu
     wins; otherwise auto-detect: gpu when an NVIDIA driver AND the gpu server
@@ -199,9 +206,9 @@ def _detect_backend():
             os.environ.get("SystemRoot", r"C:\Windows"), "System32", "nvcuda.dll"))
     else:
         has_nvidia = shutil.which("nvidia-smi") is not None
-    if has_nvidia and os.path.isfile(os.path.join(BUNDLE_ROOT, "gpu", "audiocpp_server.exe")):
+    if has_nvidia and os.path.isfile(os.path.join(BUNDLE_ROOT, "gpu", _SERVER_BIN)):
         return "gpu"
-    if os.path.isfile(os.path.join(BUNDLE_ROOT, "cpu", "audiocpp_server.exe")):
+    if os.path.isfile(os.path.join(BUNDLE_ROOT, "cpu", _SERVER_BIN)):
         return "cpu"
     return "gpu"
 
@@ -211,7 +218,7 @@ BACKEND = _detect_backend()
 # cuda|cpu|vulkan|metal, and its config default is "cuda" — which a CPU-only
 # build rejects at startup, so the temp config must always spell it out.
 SERVER_BACKEND = "cuda" if BACKEND == "gpu" else BACKEND
-SERVER_EXE = os.path.join(BUNDLE_ROOT, BACKEND, "audiocpp_server.exe")
+SERVER_EXE = os.environ.get("AUDIOCPP_SERVER_EXE") or os.path.join(BUNDLE_ROOT, BACKEND, _SERVER_BIN)
 LOG_PATH = os.path.join(LOG_DIR, "audiocpp_server_webui.log")
 LOAD_TIMEOUT = int(os.environ.get("AUDIOCPP_LOAD_TIMEOUT", "300"))
 
@@ -2899,6 +2906,10 @@ with gr.Blocks(title="audio.cpp WebUI") as demo:
 
 if __name__ == "__main__":
     open_browser = os.environ.get("AUDIOCPP_NO_BROWSER") != "1"
+    share = os.environ.get("AUDIOCPP_SHARE", "").strip().lower() in ("1", "true", "yes")
+    server_name = os.environ.get("AUDIOCPP_HOST", "0.0.0.0" if share else "127.0.0.1")
+    server_port = int(os.environ.get("AUDIOCPP_PORT", "7860"))
     # Gradio 6 moved css/theme from the Blocks constructor to launch().
-    demo.launch(server_name="127.0.0.1", server_port=7860, inbrowser=open_browser,
+    demo.launch(server_name=server_name, server_port=server_port,
+                inbrowser=open_browser and not share, share=share,
                 css=CUSTOM_CSS)
