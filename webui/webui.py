@@ -1014,7 +1014,7 @@ def _load_model_params():
 CATALOG = _load_catalog()
 MODEL_PARAMS = _load_model_params()
 HOST = CATALOG.get("host", "127.0.0.1")
-PORT = int(CATALOG.get("port", 8080))
+PORT = int(os.environ.get("AUDIOCPP_SERVER_PORT") or CATALOG.get("port", 8080))
 DEVICE = int(CATALOG.get("device", 0))
 THREADS = int(os.environ.get("AUDIOCPP_THREADS") or CATALOG.get("threads", 1))
 if BACKEND == "cpu" and THREADS <= 1:
